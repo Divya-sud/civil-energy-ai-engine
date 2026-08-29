@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Civil & Energy CAD 3D AI Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js, OrbitControls, and OBJExporter for CAD export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/OBJExporter.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans overflow-x-hidden">
+
+<!-- Top Navigation -->
+<header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50 px-6 py-3">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <div class="flex items-center space-x-3">
+            <i class="fa-solid fa-draw-polygon text-amber-400 text-2xl"></i>
+            <div>
+                <h1 class="text-lg font-bold tracking-wide">Civil & Energy <span class="text-amber-400">CAD 3D Studio</span></h1>
+                <p class="text-[10px] text-slate-400 font-mono">BIM Modeling • Solar PV Sizing • Bihar BCD SOR Engine</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <button id="exportObjBtn" class="hidden bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-amber-300 font-semibold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5">
+                <i class="fa-solid fa-file-export"></i> Export 3D CAD (.OBJ)
+            </button>
+            <span class="text-xs font-mono bg-amber-500/10 text-amber-400 border border-amber-500/30 px-3 py-1 rounded-full">
+                Ollama: E:\ollama_models
+            </span>
+        </div>
+    </div>
+</header>
+
+<main class="max-w-7xl mx-auto p-4 md:p-6 space-y-6">
+
+    <!-- Top Section: Inputs & 3D CAD Viewport -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left: Input Console -->
+        <div class="lg:col-span-4 space-y-5">
+
+            <!-- DOCX Upload -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-file-arrow-up text-blue-400"></i> Import Project Specs (.docx)
+                </h2>
+                <div id="dropZone" class="border-2 border-dashed border-slate-700 hover:border-amber-400 rounded-lg p-4 text-center cursor-pointer bg-slate-950/50 transition-all">
+                    <i class="fa-solid fa-cloud-arrow-up text-2xl text-slate-500 mb-1"></i>
+                    <p class="text-xs font-medium text-slate-300" id="fileLabel">Drag & drop .docx file</p>
+                    <input type="file" id="fileInput" accept=".docx" class="hidden">
+                </div>
+                <button id="uploadBtn" disabled class="w-full mt-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 disabled:text-slate-600 text-white font-semibold py-2 rounded-lg text-xs transition-all flex justify-center items-center gap-1.5">
+                    <i class="fa-solid fa-microchip"></i> Extract & Auto-Design
+                </button>
+            </div>
+
+            <!-- Manual CAD Parameters -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-amber-400"></i> Geometric & Structural Inputs
+                </h2>
+                <form id="manualForm" class="space-y-3.5">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-mono text-slate-400 mb-1">PLOT LENGTH (FT)</label>
+                            <input type="number" id="lengthInput" required value="60" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-amber-400 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-mono text-slate-400 mb-1">PLOT BREADTH (FT)</label>
+                            <input type="number" id="breadthInput" required value="40" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-amber-400 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-mono text-slate-400 mb-1">STOREYS (FLOORS)</label>
+                            <input type="number" id="floorsInput" required value="3" min="1" max="15" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-amber-400 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-mono text-slate-400 mb-1">SOLAR COVERAGE (%)</label>
+                            <input type="number" id="solarRatioInput" value="70" min="10" max="95" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white focus:border-amber-400 outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-mono text-slate-400 mb-1">SITE / STRUCTURAL NOTES</label>
+                        <textarea id="notesInput" rows="2" placeholder="e.g., Heavy wind zone, cantilever terrace solar canopy" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:border-amber-400 outline-none"></textarea>
+                    </div>
+
+                    <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-lg text-xs tracking-wider uppercase transition-all flex justify-center items-center gap-2 shadow-lg shadow-amber-500/20">
+                        <i class="fa-solid fa-cube"></i> Generate 3D CAD & Full BOQ
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right: 3D CAD Workstation & Renders -->
+        <div class="lg:col-span-8 space-y-5">
+
+            <!-- Loading Box -->
+            <div id="loader" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-16 text-center">
+                <i class="fa-solid fa-spinner fa-spin text-4xl text-amber-400 mb-3"></i>
+                <h3 class="text-sm font-semibold">Generating 3D CAD Wireframes & LLM Technical Report...</h3>
+                <p class="text-xs text-slate-500 mt-1">Simulating structural loads and solar generation yields.</p>
+            </div>
+
+            <!-- Main Workstation Canvas -->
+            <div id="resultsView" class="hidden space-y-5">
+
+                <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-2xl">
+
+                    <!-- View Mode Header -->
+                    <div class="flex flex-wrap justify-between items-center border-b border-slate-800 bg-slate-950/80 px-4 py-2.5 gap-2">
+                        <!-- Primary Tabs -->
+                        <div class="flex gap-1.5">
+                            <button id="tabCAD" class="px-3 py-1.5 rounded-md text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1.5">
+                                <i class="fa-solid fa-layer-group"></i> 3D CAD Viewer
+                            </button>
+                            <button id="tabRenders" class="px-3 py-1.5 rounded-md text-xs font-bold text-slate-400 hover:text-white flex items-center gap-1.5">
+                                <i class="fa-solid fa-images"></i> AI Render Gallery (4 Styles)
+                            </button>
+                        </div>
+
+                        <!-- CAD Camera Views -->
+                        <div id="cadCameraControls" class="flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800 text-[11px]">
+                            <button onclick="setCameraView('iso')" class="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-300">ISO</button>
+                            <button onclick="setCameraView('top')" class="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-300">Top/Plan</button>
+                            <button onclick="setCameraView('front')" class="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-300">Front</button>
+                        </div>
+                    </div>
+
+                    <!-- CAD Toolbar (Only in CAD Mode) -->
+                    <div id="cadToolbar" class="flex flex-wrap items-center justify-between bg-slate-950/60 border-b border-slate-800 px-4 py-2 text-xs gap-3">
+                        <!-- Display Modes -->
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] uppercase font-mono text-slate-500">Mode:</span>
+                            <select id="renderModeSelect" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-amber-300 outline-none">
+                                <option value="architectural">Solid Architectural</option>
+                                <option value="structural">Structural BIM (Columns & Beams)</option>
+                                <option value="xray">X-Ray / Transparent</option>
+                                <option value="wireframe">Wireframe CAD</option>
+                            </select>
+                        </div>
+
+                        <!-- Layer Toggles -->
+                        <div class="flex items-center gap-3 text-[11px] text-slate-300">
+                            <label class="flex items-center gap-1 cursor-pointer">
+                                <input type="checkbox" id="toggleSolar" checked class="accent-amber-400"> Solar Array
+                            </label>
+                            <label class="flex items-center gap-1 cursor-pointer">
+                                <input type="checkbox" id="toggleColumns" checked class="accent-amber-400"> Framing/Columns
+                            </label>
+                            <label class="flex items-center gap-1 cursor-pointer">
+                                <input type="checkbox" id="toggleGrid" checked class="accent-amber-400"> Grid & Dimensions
+                            </label>
+                        </div>
+
+                        <!-- Sun Path Simulation -->
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-sun text-amber-400 text-xs"></i>
+                            <input type="range" id="sunSlider" min="0" max="180" value="90" class="w-20 accent-amber-400">
+                        </div>
+                    </div>
+
+                    <!-- 3D WebGL Canvas Container -->
+                    <div id="cadContainer" class="relative w-full h-[380px] bg-slate-950">
+                        <div class="absolute bottom-3 left-3 bg-slate-900/80 px-2.5 py-1 rounded text-[10px] text-slate-400 border border-slate-800 pointer-events-none z-10 font-mono">
+                            <span id="dimensionTag">-</span>
+                        </div>
+                        <div id="webglCanvas" class="w-full h-full"></div>
+                    </div>
+
+                    <!-- Multi-Style AI Gallery Container -->
+                    <div id="galleryContainer" class="hidden p-4 bg-slate-950 space-y-3">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <button onclick="switchAiStyle('modern')" id="btn-modern" class="style-tab border-2 border-amber-400 bg-slate-900 py-1.5 px-2 rounded-lg text-xs font-semibold text-amber-400">Modern Commercial</button>
+                            <button onclick="switchAiStyle('residential')" id="btn-residential" class="style-tab border border-slate-800 bg-slate-900 py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-400">Eco-Solar Villa</button>
+                            <button onclick="switchAiStyle('industrial')" id="btn-industrial" class="style-tab border border-slate-800 bg-slate-900 py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-400">Industrial Shed</button>
+                            <button onclick="switchAiStyle('brutalist')" id="btn-brutalist" class="style-tab border border-slate-800 bg-slate-900 py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-400">Concrete Minimal</button>
+                        </div>
+                        <div class="w-full h-[320px] rounded-lg overflow-hidden bg-slate-900 border border-slate-800 relative">
+                            <img id="mainGalleryImg" src="" class="w-full h-full object-cover">
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Metrics Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+                        <span class="text-[10px] font-mono text-slate-400 uppercase">Built-Up Area</span>
+                        <p class="text-base font-bold text-white mt-0.5" id="mBuiltUp">-</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+                        <span class="text-[10px] font-mono text-slate-400 uppercase">Civil Budget</span>
+                        <p class="text-base font-bold text-green-400 mt-0.5" id="mCivilCost">-</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+                        <span class="text-[10px] font-mono text-slate-400 uppercase">Solar PV Array</span>
+                        <p class="text-base font-bold text-amber-400 mt-0.5" id="mSolarCap">-</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+                        <span class="text-[10px] font-mono text-slate-400 uppercase">Annual Yield</span>
+                        <p class="text-base font-bold text-blue-400 mt-0.5" id="mSolarYield">-</p>
+                    </div>
+                </div>
+
+                <!-- Material BOQ Quantities -->
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-cubes-stacked text-amber-400"></i> Structural BOQ & Quantity Takeoff
+                    </h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                            <span class="text-slate-400 text-[10px] block">Cement (50kg bags)</span>
+                            <span class="font-bold text-slate-200" id="bCement">-</span>
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                            <span class="text-slate-400 text-[10px] block">Steel (TMT Rebars)</span>
+                            <span class="font-bold text-slate-200" id="bSteel">-</span>
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                            <span class="text-slate-400 text-[10px] block">Sand (cu.ft)</span>
+                            <span class="font-bold text-slate-200" id="bSand">-</span>
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                            <span class="text-slate-400 text-[10px] block">Aggregates (cu.ft)</span>
+                            <span class="font-bold text-slate-200" id="bAgg">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Full AI Technical Report -->
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-200 mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-brain text-purple-400"></i> AI Technical Audit & Design Report
+                    </h3>
+                    <div id="aiReportText" class="text-xs leading-relaxed text-slate-300 whitespace-pre-wrap bg-slate-950 p-4 rounded-lg border border-slate-800 font-mono"></div>
+                </div>
+
+            </div>
+
+            <!-- Initial Blank View -->
+            <div id="placeholder" class="bg-slate-900/40 border border-slate-800 rounded-xl p-16 text-center text-slate-600">
+                <i class="fa-solid fa-draw-polygon text-5xl mb-3"></i>
+                <p class="text-xs">Specify building dimensions or upload a project document to render the 3D CAD model.</p>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Bottom Section: Bihar BCD SOR Interactive Measurement Book (MB) & Excel Grid -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-2xl space-y-4">
+        <div class="flex flex-wrap justify-between items-center border-b border-slate-800 pb-3 gap-2">
+            <div>
+                <h3 class="text-sm font-bold text-amber-400 flex items-center gap-2">
+                    <i class="fa-solid fa-table-cells"></i> Bihar BCD SOR Interactive Measurement Book (MB)
+                </h3>
+                <p class="text-xs text-slate-400">Type any SOR Code to auto-fetch description & rates. Edit dimensions to recompute live.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="addNewRow()" class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-1.5 rounded border border-slate-700 text-slate-200 flex items-center gap-1 transition-all">
+                    <i class="fa-solid fa-plus text-green-400"></i> Add Row
+                </button>
+                <button onclick="clearAllRows()" class="bg-slate-800 hover:bg-red-950/60 text-xs px-3 py-1.5 rounded border border-slate-700 hover:border-red-500/50 text-slate-400 hover:text-red-400 flex items-center gap-1 transition-all">
+                    <i class="fa-solid fa-trash-can"></i> Clear All
+                </button>
+                <button onclick="downloadExcelFromGrid()" class="bg-emerald-600 hover:bg-emerald-500 text-xs font-bold px-3 py-1.5 rounded text-white flex items-center gap-1.5 shadow-lg shadow-emerald-600/20 transition-all">
+                    <i class="fa-solid fa-file-excel"></i> Export as Live Excel (.xlsx)
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table id="mbTable" class="w-full text-xs text-left border border-slate-800">
+                <thead class="bg-slate-950 text-slate-400 font-mono uppercase text-[11px] border-b border-slate-800">
+                <tr>
+                    <th class="p-2 border-r border-slate-800 w-10 text-center">Sl.</th>
+                    <th class="p-2 border-r border-slate-800 w-32">SOR Code</th>
+                    <th class="p-2 border-r border-slate-800">Particulars / Description</th>
+                    <th class="p-2 border-r border-slate-800 w-16 text-right">Nos.</th>
+                    <th class="p-2 border-r border-slate-800 w-16 text-right">L (m/ft)</th>
+                    <th class="p-2 border-r border-slate-800 w-16 text-right">B (m/ft)</th>
+                    <th class="p-2 border-r border-slate-800 w-16 text-right">H (m/ft)</th>
+                    <th class="p-2 border-r border-slate-800 w-20 text-right">Qty</th>
+                    <th class="p-2 border-r border-slate-800 w-16 text-center">Unit</th>
+                    <th class="p-2 border-r border-slate-800 w-24 text-right">Rate (₹)</th>
+                    <th class="p-2 border-r border-slate-800 w-28 text-right">Amount (₹)</th>
+                    <th class="p-2 w-12 text-center">Action</th>
+                </tr>
+                </thead>
+                <tbody id="mbBody" class="divide-y divide-slate-800 bg-slate-900/60 font-mono">
+                <!-- Editable rows rendered dynamically via JavaScript -->
+                </tbody>
+                <tfoot class="bg-slate-950 font-bold border-t border-slate-700">
+                <tr>
+                    <td colspan="10" class="p-2.5 text-right text-slate-300">ESTIMATED TOTAL COST:</td>
+                    <td id="grandTotalCell" class="p-2.5 text-amber-400 text-sm font-mono text-right">₹0.00</td>
+                    <td></td>
+                </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+</main>
+
+<script>
+    // DOM Elements
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileLabel = document.getElementById('fileLabel');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const manualForm = document.getElementById('manualForm');
+    const loader = document.getElementById('loader');
+    const resultsView = document.getElementById('resultsView');
+    const placeholder = document.getElementById('placeholder');
+    const exportObjBtn = document.getElementById('exportObjBtn');
+
+    const tabCAD = document.getElementById('tabCAD');
+    const tabRenders = document.getElementById('tabRenders');
+    const cadContainer = document.getElementById('cadContainer');
+    const cadToolbar = document.getElementById('cadToolbar');
+    const cadCameraControls = document.getElementById('cadCameraControls');
+    const galleryContainer = document.getElementById('galleryContainer');
+    const mainGalleryImg = document.getElementById('mainGalleryImg');
+
+    let selectedFile = null;
+    let aiStylesMap = {};
+    let currentModelData = null;
+
+    // Three.js State
+    let scene, camera, renderer, controls;
+    let buildingRoot, solarGroup, structuralGroup, slabGroup, gridGroup;
+    let dirLight;
+
+    // Tab Switching
+    tabCAD.addEventListener('click', () => {
+        tabCAD.className = "px-3 py-1.5 rounded-md text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1.5";
+        tabRenders.className = "px-3 py-1.5 rounded-md text-xs font-bold text-slate-400 hover:text-white flex items-center gap-1.5";
+        cadContainer.classList.remove('hidden');
+        cadToolbar.classList.remove('hidden');
+        cadCameraControls.classList.remove('hidden');
+        galleryContainer.classList.add('hidden');
+    });
+
+    tabRenders.addEventListener('click', () => {
+        tabRenders.className = "px-3 py-1.5 rounded-md text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1.5";
+        tabCAD.className = "px-3 py-1.5 rounded-md text-xs font-bold text-slate-400 hover:text-white flex items-center gap-1.5";
+        galleryContainer.classList.remove('hidden');
+        cadContainer.classList.add('hidden');
+        cadToolbar.classList.add('hidden');
+        cadCameraControls.classList.add('hidden');
+    });
+
+    function switchAiStyle(styleKey) {
+        document.querySelectorAll('.style-tab').forEach(b => {
+            b.className = "style-tab border border-slate-800 bg-slate-900 py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-400";
+        });
+        const activeBtn = document.getElementById('btn-' + styleKey);
+        if(activeBtn) {
+            activeBtn.className = "style-tab border-2 border-amber-400 bg-slate-900 py-1.5 px-2 rounded-lg text-xs font-semibold text-amber-400";
+        }
+        if (aiStylesMap[styleKey]) {
+            mainGalleryImg.src = aiStylesMap[styleKey];
+        }
+    }
+
+    // File Drag & Drop
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-amber-400'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-amber-400'));
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-amber-400');
+        if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', (e) => { if (e.target.files.length > 0) handleFile(e.target.files[0]); });
+
+    function handleFile(file) {
+        if (!file.name.endsWith('.docx')) { alert('Please upload a .docx file'); return; }
+        selectedFile = file;
+        fileLabel.textContent = `Selected: ${file.name}`;
+        uploadBtn.disabled = false;
+    }
+
+    uploadBtn.addEventListener('click', async () => {
+        if (!selectedFile) return;
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+        showLoading();
+        try {
+            const res = await fetch('/api/estimation/upload-docx', { method: 'POST', body: formData });
+            const data = await res.json();
+            renderResults(data);
+        } catch (e) { alert(e.message); hideLoading(); }
+    });
+
+    manualForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+            lengthFeet: parseFloat(document.getElementById('lengthInput').value),
+            breadthFeet: parseFloat(document.getElementById('breadthInput').value),
+            floors: parseInt(document.getElementById('floorsInput').value),
+            projectNotes: document.getElementById('notesInput').value
+        };
+        showLoading();
+        try {
+            const res = await fetch('/api/estimation/calculate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            renderResults(data);
+        } catch (e) { alert(e.message); hideLoading(); }
+    });
+
+    function showLoading() {
+        placeholder.classList.add('hidden');
+        resultsView.classList.add('hidden');
+        exportObjBtn.classList.add('hidden');
+        loader.classList.remove('hidden');
+    }
+    function hideLoading() { loader.classList.add('hidden'); }
+
+    function renderResults(data) {
+        hideLoading();
+        resultsView.classList.remove('hidden');
+        exportObjBtn.classList.remove('hidden');
+        currentModelData = data;
+
+        document.getElementById('mBuiltUp').textContent = `${data.civilBOQ.builtUpAreaSqFt.toLocaleString()} sq.ft`;
+        document.getElementById('mCivilCost').textContent = `₹${(data.civilBOQ.estimatedCostINR / 100000).toFixed(2)} L`;
+        document.getElementById('mSolarCap').textContent = `${data.energyBOQ.solarCapacityKWp.toFixed(1)} kWp`;
+        document.getElementById('mSolarYield').textContent = `${data.energyBOQ.annualGenerationKWh.toLocaleString()} kWh`;
+
+        document.getElementById('bCement').textContent = `${Math.round(data.civilBOQ.cementBags)} Bags`;
+        document.getElementById('bSteel').textContent = `${Math.round(data.civilBOQ.steelKg)} Kg`;
+        document.getElementById('bSand').textContent = `${Math.round(data.civilBOQ.sandCft)} cft`;
+        document.getElementById('bAgg').textContent = `${Math.round(data.civilBOQ.aggregateCft)} cft`;
+        document.getElementById('aiReportText').textContent = data.aiReport;
+
+        document.getElementById('dimensionTag').textContent =
+            `CAD Grid: ${data.input.lengthFeet}ft (X) x ${data.input.breadthFeet}ft (Z) | ${data.input.floors} Floors`;
+
+        aiStylesMap = data.render3dImageStyles;
+        switchAiStyle('modern');
+
+        // Render Full 3D CAD
+        buildCadModel(data.input.lengthFeet, data.input.breadthFeet, data.input.floors, data.energyBOQ.solarCapacityKWp);
+    }
+
+    // ================= CAD 3D ENGINE (Three.js) =================
+    function initCADEngine() {
+        const container = document.getElementById('webglCanvas');
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050811);
+
+        camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 1, 2000);
+        camera.position.set(80, 70, 90);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+
+        const amb = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(amb);
+
+        dirLight = new THREE.DirectionalLight(0xfffaed, 1.4);
+        dirLight.position.set(60, 100, 50);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        scene.add(dirLight);
+
+        buildingRoot = new THREE.Group();
+        solarGroup = new THREE.Group();
+        structuralGroup = new THREE.Group();
+        slabGroup = new THREE.Group();
+        gridGroup = new THREE.Group();
+
+        buildingRoot.add(slabGroup);
+        buildingRoot.add(structuralGroup);
+        buildingRoot.add(solarGroup);
+        scene.add(buildingRoot);
+        scene.add(gridGroup);
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            if (container.clientWidth > 0) {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            }
+        });
+
+        document.getElementById('toggleSolar').addEventListener('change', (e) => solarGroup.visible = e.target.checked);
+        document.getElementById('toggleColumns').addEventListener('change', (e) => structuralGroup.visible = e.target.checked);
+        document.getElementById('toggleGrid').addEventListener('change', (e) => gridGroup.visible = e.target.checked);
+
+        document.getElementById('sunSlider').addEventListener('input', (e) => {
+            const angle = (e.target.value * Math.PI) / 180;
+            dirLight.position.x = 100 * Math.cos(angle);
+            dirLight.position.y = 80 * Math.sin(angle);
+        });
+
+        document.getElementById('renderModeSelect').addEventListener('change', (e) => applyCadRenderMode(e.target.value));
+    }
+
+    function buildCadModel(length, breadth, floors, solarKWp) {
+        if (!renderer) initCADEngine();
+
+        [slabGroup, structuralGroup, solarGroup, gridGroup].forEach(g => {
+            while (g.children.length > 0) g.remove(g.children[0]);
+        });
+
+        const scale = 0.5;
+        const L = length * scale;
+        const B = breadth * scale;
+        const floorH = 10 * scale;
+        const totalH = floorH * floors;
+
+        const grid = new THREE.GridHelper(Math.max(L, B) * 2.5, 30, 0xf59e0b, 0x1e293b);
+        grid.position.y = -0.1;
+        gridGroup.add(grid);
+
+        const colRadius = 0.7 * scale;
+        const colGeo = new THREE.CylinderGeometry(colRadius, colRadius, floorH, 16);
+        const colMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5, metalness: 0.2 });
+        const slabMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+
+        for (let f = 0; f < floors; f++) {
+            const yBase = f * floorH;
+
+            const slabGeo = new THREE.BoxGeometry(L, 0.8 * scale, B);
+            const slabMesh = new THREE.Mesh(slabGeo, slabMat);
+            slabMesh.position.set(0, yBase + (0.4 * scale), 0);
+            slabMesh.receiveShadow = true;
+            slabGroup.add(slabMesh);
+
+            const positions = [
+                [-L/2 + 1, yBase + floorH/2, -B/2 + 1],
+                [L/2 - 1,  yBase + floorH/2, -B/2 + 1],
+                [-L/2 + 1, yBase + floorH/2, B/2 - 1],
+                [L/2 - 1,  yBase + floorH/2, B/2 - 1],
+                [0,        yBase + floorH/2, -B/2 + 1],
+                [0,        yBase + floorH/2, B/2 - 1]
+            ];
+
+            positions.forEach(pos => {
+                const colMesh = new THREE.Mesh(colGeo, colMat);
+                colMesh.position.set(pos[0], pos[1], pos[2]);
+                colMesh.castShadow = true;
+                structuralGroup.add(colMesh);
+            });
+
+            const glassGeo = new THREE.BoxGeometry(L * 0.98, floorH - (0.8 * scale), B * 0.98);
+            const glassMat = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.25,
+                roughness: 0.1
+            });
+            const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+            glassMesh.position.set(0, yBase + floorH/2, 0);
+            slabGroup.add(glassMesh);
+        }
+
+        const roofGeo = new THREE.BoxGeometry(L, 0.8 * scale, B);
+        const roofMesh = new THREE.Mesh(roofGeo, slabMat);
+        roofMesh.position.set(0, totalH + (0.4 * scale), 0);
+        roofMesh.receiveShadow = true;
+        slabGroup.add(roofMesh);
+
+        const rows = Math.min(Math.max(Math.ceil(solarKWp / 2), 2), 6);
+        const panelWidth = L * 0.85;
+        const panelDepth = (B * 0.75) / rows;
+        const panelGeo = new THREE.BoxGeometry(panelWidth, 0.15, panelDepth * 0.85);
+        const panelMat = new THREE.MeshStandardMaterial({
+            color: 0x091e3a,
+            roughness: 0.1,
+            metalness: 0.9
+        });
+
+        for (let r = 0; r < rows; r++) {
+            const panel = new THREE.Mesh(panelGeo, panelMat);
+            const zPos = ((r - rows / 2) * panelDepth) + (panelDepth / 2);
+            panel.position.set(0, totalH + 1.2, zPos);
+            panel.rotation.x = 0.22;
+            panel.castShadow = true;
+            solarGroup.add(panel);
+
+            const legGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8);
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8 });
+            const leg = new THREE.Mesh(legGeo, legMat);
+            leg.position.set(0, totalH + 0.6, zPos);
+            solarGroup.add(leg);
+        }
+
+        setCameraView('iso', totalH, L, B);
+    }
+
+    function setCameraView(viewType, totalH = 40, L = 30, B = 20) {
+        if (!camera || !controls) return;
+        const center = new THREE.Vector3(0, totalH / 2, 0);
+        controls.target.copy(center);
+
+        if (viewType === 'top') {
+            camera.position.set(0, totalH * 3 + 50, 0);
+        } else if (viewType === 'front') {
+            camera.position.set(0, totalH / 2, B * 2.5 + 40);
+        } else {
+            camera.position.set(L * 1.8 + 30, totalH * 1.5 + 40, B * 1.8 + 30);
+        }
+        controls.update();
+    }
+
+    function applyCadRenderMode(mode) {
+        buildingRoot.traverse((child) => {
+            if (child.isMesh && child.material) {
+                if (mode === 'wireframe') {
+                    child.material.wireframe = true;
+                    child.material.transparent = false;
+                    child.material.opacity = 1.0;
+                } else if (mode === 'xray') {
+                    child.material.wireframe = false;
+                    child.material.transparent = true;
+                    child.material.opacity = 0.35;
+                } else if (mode === 'structural') {
+                    child.material.wireframe = false;
+                    if (slabGroup.children.includes(child)) {
+                        child.material.transparent = true;
+                        child.material.opacity = 0.15;
+                    }
+                } else {
+                    child.material.wireframe = false;
+                    if (child.geometry.type === 'BoxGeometry' && child.material.color.getHex() === 0x38bdf8) {
+                        child.material.transparent = true;
+                        child.material.opacity = 0.25;
+                    } else {
+                        child.material.transparent = false;
+                        child.material.opacity = 1.0;
+                    }
+                }
+            }
+        });
+    }
+
+    exportObjBtn.addEventListener('click', () => {
+        if (!buildingRoot) return;
+        const exporter = new THREE.OBJExporter();
+        const result = exporter.parse(buildingRoot);
+        const blob = new Blob([result], { type: 'text/plain' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `civil_energy_cad_model_${Date.now()}.obj`;
+        link.click();
+    });
+
+    // ================= BIHAR BCD SOR INTERACTIVE GRID =================
+    let gridRows = [
+        { sl: "1", sor: "13.82.4", desc: "Painting old wood work (one or more coats)", nos: 5, l: 1.05, b: null, h: 2.0, unit: "sqm", rate: 54.10 },
+        { sl: "2", sor: "21.1.1.1", desc: "Anodised aluminium transparent (IS: 1868 AC 15)", nos: 2, l: 0.75, b: null, h: 2.0, unit: "kg", rate: 410.00 },
+        { sl: "3", sor: "06.01", desc: "Brick work in CM 1:6 in foundation & plinth", nos: 2, l: 15.0, b: 0.25, h: 3.0, unit: "cum", rate: 4650.00 },
+        { sl: "4", sor: "24.01", desc: "Rooftop Solar PV on-grid array (10 kWp)", nos: 1, l: 10.0, b: null, h: null, unit: "kWp", rate: 52000.00 }
+    ];
+
+    function renderGrid() {
+        const tbody = document.getElementById('mbBody');
+        tbody.innerHTML = '';
+        let total = 0;
+
+        gridRows.forEach((row, index) => {
+            const nos = (row.nos !== null && row.nos !== undefined && row.nos !== '') ? row.nos : 1;
+            const l = (row.l !== null && row.l !== undefined && row.l !== '') ? row.l : 1;
+            const b = (row.b !== null && row.b !== undefined && row.b !== '') ? row.b : 1;
+            const h = (row.h !== null && row.h !== undefined && row.h !== '') ? row.h : 1;
+            const qty = nos * l * b * h;
+            const amount = qty * (row.rate || 0);
+            total += amount;
+
+            const tr = document.createElement('tr');
+            tr.className = "hover:bg-slate-800/40 group";
+            tr.innerHTML = `
+                <td class="p-1.5 border-r border-slate-800 text-center text-slate-400">${index + 1}</td>
+                <td class="p-1 border-r border-slate-800 relative">
+                    <input type="text" list="sorList_${index}" value="${row.sor || ''}"
+                           oninput="onSorInput(${index}, this.value)"
+                           class="w-full bg-slate-950 px-1.5 py-0.5 rounded text-amber-300 font-bold outline-none border border-slate-800 focus:border-amber-400">
+                    <datalist id="sorList_${index}"></datalist>
+                </td>
+                <td class="p-1 border-r border-slate-800">
+                    <input type="text" value="${row.desc || ''}" onchange="updateRow(${index}, 'desc', this.value)" class="w-full bg-transparent px-1 py-0.5 text-slate-200 outline-none">
+                </td>
+                <td class="p-1 border-r border-slate-800"><input type="number" step="any" value="${row.nos !== null && row.nos !== undefined ? row.nos : ''}" oninput="updateRow(${index}, 'nos', this.value)" class="w-full bg-slate-950 text-right px-1 py-0.5 rounded outline-none text-white"></td>
+                <td class="p-1 border-r border-slate-800"><input type="number" step="any" value="${row.l !== null && row.l !== undefined ? row.l : ''}" oninput="updateRow(${index}, 'l', this.value)" class="w-full bg-slate-950 text-right px-1 py-0.5 rounded outline-none text-white"></td>
+                <td class="p-1 border-r border-slate-800"><input type="number" step="any" value="${row.b !== null && row.b !== undefined ? row.b : ''}" oninput="updateRow(${index}, 'b', this.value)" class="w-full bg-slate-950 text-right px-1 py-0.5 rounded outline-none text-white"></td>
+                <td class="p-1 border-r border-slate-800"><input type="number" step="any" value="${row.h !== null && row.h !== undefined ? row.h : ''}" oninput="updateRow(${index}, 'h', this.value)" class="w-full bg-slate-950 text-right px-1 py-0.5 rounded outline-none text-white"></td>
+                <td class="p-1.5 border-r border-slate-800 text-right text-emerald-400 font-bold">${qty.toFixed(2)}</td>
+                <td class="p-1.5 border-r border-slate-800 text-center text-slate-400">${row.unit || ''}</td>
+                <td class="p-1 border-r border-slate-800"><input type="number" step="any" value="${row.rate || 0}" oninput="updateRow(${index}, 'rate', this.value)" class="w-full bg-slate-950 text-right px-1 py-0.5 rounded outline-none text-white"></td>
+                <td class="p-1.5 border-r border-slate-800 text-right text-amber-400 font-bold">₹${amount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td class="p-1 text-center">
+                    <button onclick="deleteRow(${index})" title="Delete row" class="text-slate-500 hover:text-red-400 hover:bg-red-950/40 p-1 rounded transition-colors">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('grandTotalCell').textContent = `₹${total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+    }
+
+    async function onSorInput(index, value) {
+        gridRows[index].sor = value;
+        const dataList = document.getElementById(`sorList_${index}`);
+
+        if (!value || value.length < 2) return;
+
+        try {
+            const res = await fetch(`/api/sor/search?q=${encodeURIComponent(value.trim())}`);
+            if (res.ok) {
+                const list = await res.json();
+
+                if (dataList) {
+                    dataList.innerHTML = '';
+                    list.forEach(item => {
+                        const opt = document.createElement('option');
+                        opt.value = item.code;
+                        opt.label = `${item.description} (₹${item.rate}/${item.unit})`;
+                        dataList.appendChild(opt);
+                    });
+                }
+
+                const match = list.find(item => item.code.toLowerCase() === value.trim().toLowerCase());
+                if (match) {
+                    gridRows[index].desc = match.description;
+                    gridRows[index].unit = match.unit;
+                    gridRows[index].rate = match.rate;
+                    renderGrid();
+                }
+            }
+        } catch(e) {}
+    }
+
+    function updateRow(index, field, value) {
+        gridRows[index][field] = value === "" ? null : (field === 'desc' ? value : parseFloat(value));
+        renderGrid();
+    }
+
+    function addNewRow() {
+        gridRows.push({ sl: `${gridRows.length + 1}`, sor: "", desc: "", nos: 1, l: null, b: null, h: null, unit: "sqm", rate: 0 });
+        renderGrid();
+    }
+
+    function deleteRow(index) {
+        if (gridRows.length <= 1) {
+            // If it's the last row, just clear it instead of leaving an empty table
+            gridRows[0] = { sl: "1", sor: "", desc: "", nos: 1, l: null, b: null, h: null, unit: "sqm", rate: 0 };
+        } else {
+            gridRows.splice(index, 1);
+            // Re-index row numbers
+            gridRows.forEach((r, i) => r.sl = `${i + 1}`);
+        }
+        renderGrid();
+    }
+
+    function clearAllRows() {
+        if (confirm("Are you sure you want to clear all measurement rows?")) {
+            gridRows = [
+                { sl: "1", sor: "", desc: "", nos: 1, l: null, b: null, h: null, unit: "sqm", rate: 0 }
+            ];
+            renderGrid();
+        }
+    }
+
+    async function downloadExcelFromGrid() {
+        const payload = gridRows.map(r => ({
+            slNo: r.sl, sorCode: r.sor, particular: r.desc,
+            nos: r.nos, l: r.l, b: r.b, h: r.h, unit: r.unit, rate: r.rate
+        }));
+
+        const response = await fetch('/api/sor/export-excel', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = "Bihar_BCD_SOR_Auto_Estimate.xlsx";
+        a.click();
+    }
+
+    // Initialize Grid on page load
+    renderGrid();
+</script>
+</body>
+</html>
